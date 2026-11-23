@@ -1,4 +1,7 @@
-node_modules/
-dist/
-.env
-*.local
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml
+.DS_Store
+captures/.gitkeep
