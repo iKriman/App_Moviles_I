@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.zip.*;
 
 /**
- * Minimal audited distribution launcher created for this course ZIP.
+ * Distribution launcher included with this project.
  * It is NOT the Gradle project's official Gradle Wrapper JAR.
  * It downloads a SHA-256-verified Gradle ZIP and executes its gradle/gradle.bat.
  * When possible, replace it with the official JAR produced by `gradle wrapper`.

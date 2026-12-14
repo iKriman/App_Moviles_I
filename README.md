@@ -1,59 +1,47 @@
-# VetControl — Desarrollo de Aplicaciones Móviles I · Semana 6
+# VetControl
 
-**Actividad sumativa: "Avanzando hacia Android Studio".**
+Aplicación Android para gestionar dueños, mascotas, servicios veterinarios, consultas y visitas a domicilio.
 
-Continuación de la veterinaria de la semana 5. El objetivo de esta entrega es aplicar **Fade In/Out**, un **DropdownMenu con íconos y navegación real**, y un **indicador de progreso dinámico** vinculado a las operaciones de datos.
+## Abrir el proyecto
 
-## Estructura y responsabilidades
+1. Descomprime la carpeta `VetControl` en una ruta local, por ejemplo `C:\AndroidProjects\VetControl`.
+2. Abre la carpeta raíz desde **Android Studio → File → Open** (contiene `settings.gradle.kts`).
+3. Configura **JDK 17** y **Android SDK 35**; sincroniza Gradle.
+4. Ejecuta **Build → Make Project** y verifica que termine sin errores.
+5. Enciende un emulador Android y ejecuta la configuración `app`.
 
-| Módulo Gradle | Responsabilidad |
-|---|---|
-| `:app` | MainActivity, componentes Jetpack Compose, pantallas independientes y `ClinicaViewModel` |
-| `:datos` | Modelos Cliente, Mascota, Producto, Pedido, resúmenes y repositorio local |
-| `:utilidades` | Validación de correo/teléfono y formateo de pesos |
+El proyecto contiene los módulos Gradle `:app`, `:datos` y `:utilidades`. La interfaz está desarrollada con Jetpack Compose y Material 3. El código de negocio permanece en el repositorio de datos y el estado de presentación se gestiona mediante ViewModels.
 
-`app` depende de `datos` y `utilidades`. `datos` depende de `utilidades`. Los formularios de clientes, mascotas y consultas están en `app/.../ui/screens/`, separados de `MainActivity.kt`.
+## Funciones disponibles
 
-## Mejoras respecto de la semana 5
+- Alta y consulta de dueños, mascotas y atenciones.
+- Seguimiento de visitas veterinarias: pendiente, en camino, finalizada o cancelada.
+- Notificaciones locales por cambio de estado, con permiso de notificaciones cuando corresponda.
+- Pantalla de consultas disponibles que lee los datos mediante un proveedor de contenido de solo lectura.
+- Compartir el resumen de consultas con el selector de aplicaciones Android.
+- Revisión de información de la clínica mediante un receptor de eventos y avisos de conectividad y alimentación eléctrica.
+- Apertura por enlace externo `vetcontrol://consulta/1`.
 
-- `onCreate()` está **dentro de `MainActivity`**; hay una sola clase de entrada de Android.
-- Gradle Wrapper **incluye una JAR de arranque** y los scripts `gradlew` / `gradlew.bat`. Esta JAR es una implementación de lanzamiento mínima (código fuente auditable en `tools/org/gradle/wrapper/GradleWrapperMain.java`), **no es la JAR oficial de Gradle**. Comprueba SHA-256 de la distribución antes de ejecutarla. Si cuentas con una instalación de Gradle, puedes sustituirla por la JAR oficial regenerando el wrapper (`gradle wrapper --gradle-version 8.11.1 --distribution-type bin`).
-- El `MainActivity` y las pantallas están separados: `PantallaVeterinaria.kt` administra navegación/animación; cada formulario tiene su propia función Composable.
-- El repositorio centraliza identificadores y valida registros; los datos solo se agregan tras pasar validación.
-- `:app` usa Kotlin 2.1.20, Compose, Material 3, ViewModel, LiveData y Coroutines.
+## Verificación funcional
 
-## Abrir y ejecutar en Android Studio (Windows)
+1. Registra un dueño, una mascota y una consulta.
+2. Comprueba que el resumen y las listas reflejen los cambios.
+3. Cambia la consulta a *Veterinario en camino* y comprueba el aviso local (autoriza notificaciones si Android lo solicita).
+4. Cambia el estado a *Finalizada* o cancela una consulta aún activa.
+5. En Inicio, selecciona *Ver consultas disponibles*: la lista procede de `ConsultasProvider`.
+6. Usa *Actualizar información*: se mostrará el número actual de dueños y consultas.
+7. Usa *Compartir consultas*: aparecerá el selector del sistema.
+8. Prueba el enlace externo y el comportamiento en pantalla de diferentes tamaños.
+9. Verifica los avisos al conectar el dispositivo a Wi-Fi o a la corriente mientras la aplicación está en primer plano.
 
-1. **Descomprime completamente** el ZIP en una ruta local simple, por ejemplo `C:\AndroidProjects\VetControl_Semana6`. Evita abrir el ZIP directamente o colocarlo en carpetas sincronizadas de OneDrive.
-2. Android Studio → **File → Open** → abre la carpeta `VetControl_Semana6`, la que contiene `settings.gradle.kts` (no abras solo `app`).
-3. Configura **Gradle JDK 17** o 21 desde Settings → Build, Execution, Deployment → Build Tools → Gradle. Si no tienes el SDK 35, instálalo desde **Tools → SDK Manager**.
-4. Pulsa **Sync Project with Gradle Files**. Al primer arranque se descargan Gradle 8.11.1 y las dependencias de Android. Se requiere conexión a Internet la primera vez.
-5. En **Tools → Device Manager**, inicia un emulador API 31 o superior, selecciona la configuración `app` y presiona **Run**.
-6. La pantalla inicial muestra `VetControl` y el resumen. Presiona **Generar resumen** para ver `CircularProgressIndicator` y el mensaje `Generando resumen...`.
-7. Presiona el ícono ☰ de la barra superior y visita **Dueños, Mascotas, Consultas**. Cada navegación atenúa la pantalla anterior (Fade Out) y presenta la nueva (Fade In) con `AnimatedVisibility`.
+## Consideraciones
 
+- El almacenamiento es local **en memoria**, por lo que los registros agregados se pierden si el proceso se reinicia. La app incluye algunos registros iniciales.
+- Las notificaciones son **locales al dispositivo**; no se envían SMS, mensajes remotos ni correos.
+- El proveedor expone únicamente información básica de consultas. El acceso externo está restringido por permiso de firma o por concesión temporal de lectura.
+- El servicio de notificaciones es de corta duración y se inicia desde una acción del usuario mientras la app está visible. No es una tarea de sincronización continua.
+- El proyecto conserva un lanzador de Gradle compatible con la distribución 8.11.1, validada por SHA-256, aunque su JAR no es el wrapper oficial distribuido por Gradle. Si tu equipo requiere el wrapper oficial, puede regenerarse mediante `gradle wrapper` en un entorno Gradle confiable.
 
+## Estado de las pruebas
 
-## Demostración de requisitos
-
-1. **Fade In al entrar:** inicia la app. La sección inicial aparece con `fadeIn(tween(400))`.
-2. **Fade Out/entrada al navegar:** abre el DropdownMenu (ícono ☰), entra a Clientes y regresa a Resumen. `LaunchedEffect` espera a que termine el fade-out y luego cambia el contenido.
-3. **Menú con íconos:** Resumen, Gestión de dueños, Gestión de mascotas y Consultas, usando Material Icons.
-4. **Progreso con estado:** en Resumen pulsa **Generar resumen**. El `ClinicaViewModel` activa `cargando`, muestra `CircularProgressIndicator` y el mensaje, consulta `:datos` y después oculta el indicador.
-5. **Integración real:** registra un nuevo dueño, una mascota y una consulta. Los contadores del resumen aumentan. No son valores fijos de la pantalla.
-
-
-## Pruebas técnicas realizadas antes de empaquetar
-
-- Compilación de los módulos de lógica pura `:datos` y `:utilidades` con `kotlinc` local: **OK**.
-- Pruebas de registros, resumen, duplicados, validación de correo y teléfonos: **OK**.
-- Prueba local del lanzador Java del wrapper contra una distribución ZIP sintética con checksum SHA-256: **OK**.
-- **No fue posible compilar el APK ni ejecutar el emulador** en el entorno donde se generó este ZIP: no hay Android SDK, ni acceso a los repositorios Gradle desde allí. Esa verificación debe realizarse en Android Studio.
-
-Para repetir las pruebas Kotlin puras, desde la raíz del proyecto (teniendo `kotlinc` instalado):
-
-```sh
-kotlinc utilidades/src/main/java/cl/duoc/vetcontrol/utilidades/Validaciones.kt datos/src/main/java/cl/duoc/vetcontrol/datos/Entidades.kt datos/src/main/java/cl/duoc/vetcontrol/datos/RepositorioVeterinaria.kt pruebas/PruebasLogica.kt -include-runtime -d pruebas.jar
-java -jar pruebas.jar
-```
-
+Se comprobó el modelo y los casos de uso con las herramientas Kotlin disponibles. **La compilación Android completa y la ejecución en emulador deben verificarse en Android Studio antes de entregar**. Guarda capturas reales en `evidencias/`.

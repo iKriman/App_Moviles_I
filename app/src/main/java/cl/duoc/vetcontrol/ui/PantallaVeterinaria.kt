@@ -2,13 +2,13 @@ package cl.duoc.vetcontrol.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -19,22 +19,22 @@ import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,6 +43,10 @@ import cl.duoc.vetcontrol.ui.screens.PantallaClientes
 import cl.duoc.vetcontrol.ui.screens.PantallaConsultas
 import cl.duoc.vetcontrol.ui.screens.PantallaMascotas
 import cl.duoc.vetcontrol.ui.screens.PantallaResumen
+import cl.duoc.vetcontrol.ui.viewmodel.ConsultaViewModel
+import cl.duoc.vetcontrol.ui.viewmodel.MainViewModel
+import cl.duoc.vetcontrol.ui.viewmodel.RegistroViewModel
+import cl.duoc.vetcontrol.ui.viewmodel.VetControlViewModelFactory
 import kotlinx.coroutines.delay
 
 enum class Seccion(val titulo: String) {
@@ -52,33 +56,37 @@ enum class Seccion(val titulo: String) {
     CONSULTAS("Consultas")
 }
 
+/** Vista: únicamente estado visual, navegación, presentación y eventos hacia ViewModels. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaVeterinaria(modelo: ClinicaViewModel = viewModel()) {
-    val estado by modelo.estado.observeAsState(EstadoPantalla())
+fun PantallaVeterinaria(fabrica: VetControlViewModelFactory, seccionInicial: Seccion = Seccion.RESUMEN) {
+    val main: MainViewModel = viewModel(factory = fabrica)
+    val registro: RegistroViewModel = viewModel(factory = fabrica)
+    val consulta: ConsultaViewModel = viewModel(factory = fabrica)
+    val inicio by main.estado.collectAsState()
+    val registroUi by registro.estado.collectAsState()
+    val datos by consulta.estado.collectAsState()
+
     var desplegado by remember { mutableStateOf(false) }
-    var destino by remember { mutableStateOf(Seccion.RESUMEN) }
-    var actual by remember { mutableStateOf(Seccion.RESUMEN) }
+    var destino by rememberSaveable { mutableStateOf(seccionInicial) }
+    var actual by rememberSaveable { mutableStateOf(seccionInicial) }
     var visible by remember { mutableStateOf(false) }
 
-    // Esperamos a que termine la carga: el Fade In inicial se ve realmente.
-    // Al navegar, primero termina el Fade Out y luego aparece la nueva sección.
-    LaunchedEffect(destino, estado.cargando) {
-        if (estado.cargando) {
+    LaunchedEffect(destino) {
+        if (actual != destino) {
             visible = false
-        } else {
-            if (actual != destino) {
-                visible = false
-                delay(280)
-                actual = destino
-            }
-            visible = true
+            delay(280)
+            actual = destino
         }
+        visible = true
     }
 
     BackHandler(enabled = actual != Seccion.RESUMEN || destino != Seccion.RESUMEN) {
         destino = Seccion.RESUMEN
     }
+
+    val cargando = inicio.cargando || registroUi.cargando
+    val mensajeCarga = if (registroUi.cargando) "Guardando información..." else inicio.mensajeCarga
 
     Scaffold(
         topBar = {
@@ -89,10 +97,7 @@ fun PantallaVeterinaria(modelo: ClinicaViewModel = viewModel()) {
                         IconButton(onClick = { desplegado = true }) {
                             Icon(Icons.Filled.Menu, contentDescription = "Abrir menú")
                         }
-                        DropdownMenu(
-                            expanded = desplegado,
-                            onDismissRequest = { desplegado = false }
-                        ) {
+                        DropdownMenu(expanded = desplegado, onDismissRequest = { desplegado = false }) {
                             DropdownMenuItem(
                                 text = { Text("Resumen") },
                                 leadingIcon = { Icon(Icons.Filled.Home, null) },
@@ -119,33 +124,45 @@ fun PantallaVeterinaria(modelo: ClinicaViewModel = viewModel()) {
             )
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(animationSpec = tween(durationMillis = 400)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 250))
+                enter = fadeIn(tween(400)),
+                exit = fadeOut(tween(250))
             ) {
                 when (actual) {
                     Seccion.RESUMEN -> PantallaResumen(
-                        estado = estado,
-                        refrescar = { modelo.cargarResumen() },
+                        resumen = inicio.resumen,
+                        aviso = inicio.aviso,
+                        cargando = cargando,
+                        refrescar = { main.cargarResumen() },
                         navegar = { destino = it }
                     )
                     Seccion.CLIENTES -> PantallaClientes(
-                        estado = estado,
-                        guardar = modelo::agregarCliente
+                        clientes = datos.clientes,
+                        guardando = cargando,
+                        aviso = registroUi.aviso,
+                        guardar = registro::registrarCliente
                     )
                     Seccion.MASCOTAS -> PantallaMascotas(
-                        estado = estado,
-                        guardar = modelo::agregarMascota
+                        clientes = datos.clientes,
+                        mascotas = datos.mascotas,
+                        guardando = cargando,
+                        aviso = registroUi.aviso,
+                        guardar = registro::registrarMascota
                     )
                     Seccion.CONSULTAS -> PantallaConsultas(
-                        estado = estado,
-                        guardar = modelo::agregarConsulta
+                        clientes = datos.clientes,
+                        mascotas = datos.mascotas,
+                        servicios = datos.productos,
+                        consultas = datos.consultas,
+                        guardando = cargando,
+                        aviso = registroUi.aviso,
+                        guardar = registro::registrarConsulta
                     )
                 }
             }
-            if (estado.cargando) {
+            if (cargando) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)
@@ -153,11 +170,11 @@ fun PantallaVeterinaria(modelo: ClinicaViewModel = viewModel()) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        verticalArrangement = Arrangement.Center
                     ) {
                         CircularProgressIndicator()
                         Text(
-                            text = estado.mensajeCarga.ifBlank { "Cargando datos..." },
+                            mensajeCarga.ifBlank { "Cargando datos..." },
                             modifier = Modifier.padding(top = 16.dp)
                         )
                     }

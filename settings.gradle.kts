@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "VetControlSemana6"
+rootProject.name = "VetControl"
 include(":app", ":datos", ":utilidades")
